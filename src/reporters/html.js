@@ -1,0 +1,67 @@
+import { formatBytes } from '../util.js';
+
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ESCAPES[ch]);
+
+const ICONS = { pass: '✓', warn: '!', fail: '✗', info: 'i' };
+
+const tone = (score) => (score === null ? 'na' : score >= 90 ? 'good' : score >= 70 ? 'ok' : 'bad');
+
+const CSS = `
+:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#656d76;--line:#e3e6ea;--good:#1a7f37;--ok:#9a6700;--bad:#cf222e;--info:#0969da;--na:#8c959f}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--text:#e6edf3;--muted:#8b949e;--line:#30363d;--good:#3fb950;--ok:#d29922;--bad:#f85149;--info:#58a6ff;--na:#6e7681}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:920px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:0}
+.muted{color:var(--muted)}.site{margin-bottom:48px}
+.hero{display:flex;gap:24px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}
+.ring{--p:0;width:96px;height:96px;border-radius:50%;display:grid;place-items:center;flex:none;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--line) 0)}
+.ring>span{width:76px;height:76px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:700;font-size:24px}
+.ring.good{--c:var(--good)}.ring.ok{--c:var(--ok)}.ring.bad{--c:var(--bad)}.ring.na{--c:var(--na)}
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;flex:1}
+.cat{border:1px solid var(--line);border-radius:8px;padding:10px 12px}.cat b{font-size:20px}
+.good b{color:var(--good)}.ok b{color:var(--ok)}.bad b{color:var(--bad)}.na b{color:var(--na)}
+section.category{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:14px 0;overflow:hidden}
+section.category>header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.check{display:flex;gap:12px;padding:12px 18px;border-top:1px solid var(--line)}.check:first-of-type{border-top:0}
+.badge{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700;margin-top:2px}
+.badge.pass{background:var(--good)}.badge.warn{background:var(--ok)}.badge.fail{background:var(--bad)}.badge.info{background:var(--info)}
+.check p{margin:2px 0}.rec{color:var(--muted)}.rec::before{content:"→ "}
+ul.details{margin:4px 0 0;padding-left:18px;color:var(--muted);font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all}
+footer{text-align:center;color:var(--muted);font-size:13px;margin-top:32px}
+@media print{body{background:#fff}.site{break-after:page}}
+`;
+
+function renderCheck(check) {
+  const details = check.details?.length ? `<ul class="details">${check.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : '';
+  const rec = check.status !== 'pass' && check.recommendation ? `<p class="rec">${esc(check.recommendation)}</p>` : '';
+  return `<div class="check"><span class="badge ${check.status}" aria-label="${check.status}">${ICONS[check.status]}</span><div><strong>${esc(check.title)}</strong><p class="muted">${esc(check.message)}</p>${rec}${details}</div></div>`;
+}
+
+function renderSite(report) {
+  const r = report.response;
+  const cats = report.categories
+    .map((c) => `<div class="cat ${tone(c.score)}"><div class="muted">${esc(c.title)}</div><b>${c.score ?? 'n/a'}</b></div>`)
+    .join('');
+  const sections = report.categories
+    .map(
+      (c) => `<section class="category"><header><h2>${esc(c.title)}</h2><span class="muted">${c.counts.pass} passed · ${c.counts.warn} warnings · ${c.counts.fail} failed</span></header>${c.checks.map(renderCheck).join('')}</section>`,
+    )
+    .join('');
+  return `<div class="site">
+<h1>${esc(report.finalUrl)}</h1>
+<div class="muted">HTTP ${esc(r.status)} · TTFB ${esc(r.ttfbMs)} ms · ${esc(formatBytes(r.bytes))} · ${esc(r.redirects)} redirect(s) · ${esc(report.generatedAt)}</div>
+<div class="hero"><div class="ring ${tone(report.score)}" style="--p:${report.score ?? 0}"><span>${esc(report.grade)}</span></div><div><div class="muted">Overall score</div><div style="font-size:34px;font-weight:700">${report.score ?? 'n/a'}<span class="muted" style="font-size:16px">/100</span></div></div><div class="cats">${cats}</div></div>
+${sections}
+</div>`;
+}
+
+/** Self-contained HTML document (no external assets). */
+export function renderHtml(reports) {
+  const first = reports[0];
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Website audit - ${esc(first?.finalUrl ?? '')}</title><style>${CSS}</style></head>
+<body><main>${reports.map(renderSite).join('')}<footer>Generated by ${esc(first?.tool.name)} v${esc(first?.tool.version)}</footer></main></body></html>
+`;
+}

@@ -1,0 +1,52 @@
+{
+  "name": "web-audit",
+  "version": "0.1.0",
+  "description": "Fast, zero-config CLI and library to audit any website for SEO, security, accessibility and performance issues.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "web-audit": "./bin/web-audit.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node bin/web-audit.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "keywords": [
+    "audit",
+    "website",
+    "seo",
+    "security-headers",
+    "accessibility",
+    "a11y",
+    "performance",
+    "lighthouse-alternative",
+    "cli",
+    "web-audit"
+  ],
+  "license": "MIT",
+  "author": "gtharsh01 (https://github.com/gtharsh01)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gtharsh01/web-audit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/gtharsh01/web-audit/issues"
+  },
+  "homepage": "https://github.com/gtharsh01/web-audit#readme",
+  "dependencies": {
+    "cheerio": "^1.0.0"
+  }
+}
